@@ -36,6 +36,8 @@ val apkVersionName = publishedName?.also {
 android {
     namespace = "tech.capullo.tubecapullo"
     compileSdk = 36
+    // NDK 28 links flexible (16 KiB-compatible) page-size ELF segments by default.
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "tech.capullo.tubecapullo"
@@ -45,6 +47,12 @@ android {
         versionName = apkVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "LASTFM_API_KEY", "\"$lastfmApiKey\"")
+        // PRoot and the JNI spawner (src/main/cpp) are plain C: no C++ runtime.
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_STL=none")
+            }
+        }
     }
 
     val releaseKeystore = System.getenv("RELEASE_KEYSTORE_FILE")
@@ -58,6 +66,13 @@ android {
                 keyAlias = System.getenv("RELEASE_KEY_ALIAS")
                 keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
             }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
         }
     }
 

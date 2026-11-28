@@ -320,12 +320,13 @@ jobs:
             echo "::error::app-debug.apk carries no lib/arm64-v8a natives"
             exit 1
           fi
-          # Libraries with an ELF interpreter are executables (loading them is not meaningful);
-          # the rest are JNI libraries the probe System.loads.
+          # Files with an ELF interpreter, or without a dynamic section (static executables, such as
+          # PRoot's loader), are executables (loading them is not meaningful); the rest are JNI
+          # libraries the probe System.loads.
           : > natives/jni.txt
           for f in natives/lib/arm64-v8a/*; do
             machine=$(readelf -h "$f" | sed -n 's/^ *Machine: *//p')
-            if [ -n "$(readelf -lW "$f" | grep INTERP || true)" ]; then kind=executable; else kind="JNI library"; echo "$(basename "$f")" >> natives/jni.txt; fi
+            if [ -n "$(readelf -lW "$f" | grep -E 'INTERP|DYNAMIC' || true)" ]; then kind=executable; else kind="JNI library"; echo "$(basename "$f")" >> natives/jni.txt; fi
             echo "$(basename "$f"): $machine, $kind"
             if [ "$machine" != "AArch64" ]; then
               echo "::error::lib/arm64-v8a/$(basename "$f") is not an AArch64 ELF ($machine)"

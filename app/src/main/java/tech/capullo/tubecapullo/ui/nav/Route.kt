@@ -23,6 +23,9 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object StationDebug : Route
+
+    @Serializable
+    data object AgentDebug : Route
 }
 
 enum class Tab(val root: Route.TabRoot) {

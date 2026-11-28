@@ -1,11 +1,13 @@
 package tech.capullo.tubecapullo.ui.debug
 
+import android.util.Base64
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import tech.capullo.audio.snapcast.JoinUrl
 import tech.capullo.audio.tunnel.TunnelManager
 import tech.capullo.audio.ui.usefulLocalIps
+import tech.capullo.tubecapullo.agent.AgentRuntime
 import tech.capullo.tubecapullo.data.quantumcast.QuantumCastPlaylists
 import tech.capullo.tubecapullo.data.quantumcast.RadioPlaylist
 import tech.capullo.tubecapullo.data.youtube.YtVideo
@@ -24,6 +26,7 @@ class DebugCommands @Inject constructor(
     private val tunnel: TunnelManager,
     private val quantumCast: QuantumCastPlaylists,
     private val scope: CoroutineScope,
+    private val agent: AgentRuntime,
 ) {
     fun run(name: String, value: String?): Route? {
         Log.i(TAG, "dbg $name${value?.let { " value=$it" }.orEmpty()}")
@@ -36,6 +39,10 @@ class DebugCommands @Inject constructor(
             "liked" -> player.start(PlaySource.Liked(shuffle = false))
             "likedradio" -> player.start(PlaySource.LikedRadio)
             "radioplaylist" -> return radioPlaylist(value)
+            "agent" -> return agentCommand(value)
+            "agent_setup" -> agent.startSetup()
+            "agent_wipe" -> agent.wipe()
+            "agent_new" -> agent.newSession()
             "share" -> logShare()
             "publiclink" -> setPublicLink(value)
             "leave" -> if (snapcast.state.value.listeningTo == null) {
@@ -71,6 +78,21 @@ class DebugCommands @Inject constructor(
             player.start(PlaySource.QuantumCast(id, title))
         }
         return Route.Player
+    }
+
+    /**
+     * The OpenCode agent without the UI: `--es value <base64 of the prompt>` sends that message and
+     * leaves the transcript in files/agent-chat.json and logcat (TubeAgent); no value opens its screen.
+     */
+    private fun agentCommand(value: String?): Route? {
+        if (value == null) return Route.AgentDebug
+        val prompt = runCatching { Base64.decode(value, Base64.DEFAULT).decodeToString() }.getOrNull()
+        if (prompt.isNullOrBlank()) {
+            Log.w(TAG, "dbg agent: --es $EXTRA_VALUE must be the base64 of the prompt")
+            return null
+        }
+        agent.send(prompt)
+        return null
     }
 
     private fun dumpToLog() {
@@ -133,6 +155,10 @@ class DebugCommands @Inject constructor(
             "publiclink",
             "leave",
             "radioplaylist",
+            "agent",
+            "agent_setup",
+            "agent_wipe",
+            "agent_new",
         )
     }
 }

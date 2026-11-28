@@ -45,6 +45,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.coroutines.flow.Flow
 import tech.capullo.tubecapullo.links.LinksViewModel
+import tech.capullo.tubecapullo.ui.debug.AgentDebugScreen
 import tech.capullo.tubecapullo.ui.debug.StationDebugScreen
 import tech.capullo.tubecapullo.ui.home.HomeScreen
 import tech.capullo.tubecapullo.ui.library.LibraryScreen
@@ -97,9 +98,11 @@ fun TubeApp(
             SettingsScreen(
                 onBack = { navigator.back() },
                 onOpenStationDebug = { navigator.open(Route.StationDebug) },
+                onOpenAgentDebug = { navigator.open(Route.AgentDebug) },
             )
         }
         entry<Route.StationDebug> { StationDebugScreen(onBack = { navigator.back() }) }
+        entry<Route.AgentDebug> { AgentDebugScreen(onBack = { navigator.back() }) }
     }
     val entries = rememberTabEntries(navigator, provider)
 

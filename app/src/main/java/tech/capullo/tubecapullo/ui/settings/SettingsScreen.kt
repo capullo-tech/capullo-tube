@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.TravelExplore
@@ -86,6 +87,7 @@ import tech.capullo.tubecapullo.data.similar.isLastfmKeyShape
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenStationDebug: () -> Unit,
+    onOpenAgentDebug: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     BackHandler(onBack = onBack)
@@ -413,6 +415,12 @@ fun SettingsScreen(
                     headlineContent = { Text("Station debug") },
                     supportingContent = { Text("The live station state dump") },
                     modifier = Modifier.clickable(onClick = onOpenStationDebug),
+                )
+                ListItem(
+                    leadingContent = { Icon(Icons.Default.SmartToy, contentDescription = null) },
+                    headlineContent = { Text("Agent debug") },
+                    supportingContent = { Text("The OpenCode agent: its Linux environment and conversation") },
+                    modifier = Modifier.clickable(onClick = onOpenAgentDebug),
                 )
             }
         }

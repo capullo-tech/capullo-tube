@@ -39,7 +39,8 @@ device. The radio constants are first guesses.
 
 ## Build
 
-Requirements: JDK 17, Android SDK 36. Device: Android 6.0+ (minSdk 23).
+Requirements: JDK 17, Android SDK 36, and NDK 28.2 with CMake 3.22.1 for the agent's native code
+(Gradle downloads both when the SDK licenses are accepted). Device: Android 6.0+ (minSdk 23).
 
 Point Gradle at your SDK: open the project once in Android Studio (it writes `local.properties`),
 or set `ANDROID_HOME`, or create `local.properties` with `sdk.dir=/path/to/Android/Sdk`.
@@ -123,6 +124,54 @@ adb -s "$B" shell am start -n tech.capullo.tubecapullo/.MainActivity --es dbg le
 `share` prints `lan=none` while not broadcasting, and `public=off|starting|error:<msg>` until the
 tunnel is up.
 
+## Debug: the OpenCode agent
+
+Debuggable builds carry an [OpenCode](https://opencode.ai) agent in a private Alpine Linux 3.24
+(musl) that runs inside the app through [PRoot](https://github.com/termux/proot): no root, no
+other app. It has no commands of this app yet; it works in its own Linux, as a coding agent would.
+*Settings › Developer › Agent debug* (or `--es dbg agent`) has four parts:
+
+1. **Set up** (about 30 s on Wi-Fi): six steps, each skipped when its work is already there, so
+   *Repair* only fills the gaps. Host check (warns below kernel 5.1, Bun's minimum; it runs on
+   4.4 all the same), Alpine rootfs (the 4 MB mini root filesystem, SHA-256 pinned), guest boots,
+   PRoot seccomp probe, `apk add bash libstdc++ ripgrep git curl` (30 MB), OpenCode 1.19.6 (78 MB,
+   pinned), which must then print its version.
+2. **Model and API key** (the sliders icon): an OpenCode model id, `provider/model`. The default,
+   `opencode/big-pickle`, is one of OpenCode's free models and needs no key. Another provider needs
+   its key: it is encrypted with an Android Keystore key and written to OpenCode's `auth.json` only
+   for the length of a turn, never into the environment the agent's commands inherit.
+3. The conversation: the agent's text, its tool calls (tap one for its output) and errors, as they
+   arrive. Every message is one `opencode run -s <session>` turn in `/root/work`, so the agent
+   remembers the earlier turns. ↻ starts a new session.
+4. The message box. **Stop** ends the setup or the turn and kills the guest's processes.
+
+About 190 MB to download and about 365 MB on disk: Alpine itself is 8.5 MB of that, the apk
+packages 30 MB and OpenCode 219 MB; on its first run OpenCode also installs about 110 MB of its own
+packages and npm cache under `/root`.
+
+A harness drives it over adb (the prompt is base64, so quotes survive the shell):
+
+```bash
+adb shell am start -n tech.capullo.tubecapullo/.MainActivity --es dbg agent_setup
+adb exec-out run-as tech.capullo.tubecapullo cat files/agent-setup.json   # the steps; "done": true at the end
+adb shell am start -n tech.capullo.tubecapullo/.MainActivity --es dbg agent --es value "$(printf 'list your files' | base64 -w0)"
+adb exec-out run-as tech.capullo.tubecapullo cat files/agent-chat.json    # the turns; "running": false between two
+adb logcat -s TubeAgent
+adb shell am start -n tech.capullo.tubecapullo/.MainActivity --es dbg agent_new   # forget the session
+adb shell am start -n tech.capullo.tubecapullo/.MainActivity --es dbg agent_wipe  # delete the environment
+```
+
+### How the guest is built (`agent/`, `app/src/main/cpp`, `third_party/`)
+
+| Concern | What the app does | Why |
+|---|---|---|
+| Running PRoot at targetSdk ≥ 29 | `libproot.so` and `libprootloader.so` are executables built by CMake and packaged as shared libraries; `useLegacyPackaging` extracts them to `nativeLibraryDir` | Since Android 10 an app may only `execve()` from `nativeLibraryDir`. Guest binaries are never exec'd by the kernel: PRoot turns every guest `execve()` into an exec of its loader, which `mmap()`s the guest ELF. |
+| Starting the guest | A JNI spawner (`libtubecapullo_agent.so`) forks and execs PRoot in its own session, with a clean signal mask and `SIGPIPE` | `ProcessBuilder` leaves ART's blocked signals in the child, which breaks shell pipelines, and can't kill the whole process tree afterwards. |
+| Rootfs | Alpine's mini root filesystem, read by a small tar reader (`Tar.kt`) that recreates symlinks and copies hard links | Nothing in the archive escapes the destination. |
+| OpenCode | The musl build of its single-file Bun binary | Alpine's libc is musl. It needs `libstdc++` (apk) and `rg` on `PATH`; without `rg` it downloads a glibc build that can't run there. |
+| PRoot mode | A per-device probe chooses between the seccomp fast path and ptrace-only; the choice is kept per build fingerprint | Either mode can be broken on a kernel. On the SM-A730F seccomp won the benchmark, 1624 ms against 2638 ms; on an API 29 x86_64 emulator ptrace-only fails the probe. |
+| Bash tool output | `assets/guest/tool-shell.sh` is the bash tool's shell: bash, then a one second pause before the process exits | A command that exits sooner can lose its output under PRoot: of 8 parallel `date`/`echo` calls, all 8 came back "(no output)" without the pause and all 8 came back with it. |
+
 ## How it works
 
 ```
@@ -133,6 +182,7 @@ station/   StationEngine  - radios as chained rounds of YouTube Mix, related vid
            StationLoop    - advances the queue
 player/    ExoPlayer → PCM → snapfifo   (PlaybackService = foreground media service)
 snapcast/  SnapcastManager - runs snapserver on the phone
+agent/     The OpenCode agent in a private Alpine Linux (PRoot): setup, model, the session. See "Debug: the OpenCode agent"
 data/youtube/  NewPipeExtractor client: search, streams, related, Mix
 data/lyrics/   LRCLIB client, the artist and title parser, description lyrics, Room cache
 data/similar/  Last.fm client, seed name tries, Depth, YouTube resolver with a Room cache
@@ -146,3 +196,5 @@ When you report station behaviour, name the tracks: "after liking X it played Y,
 ## License
 
 GPL-3.0. See [`LICENSE`](LICENSE). Same licence as NewPipeExtractor, which this app uses.
+The vendored native sources in `third_party/` keep their own: PRoot is GPL-2.0-or-later, talloc
+LGPL-3.0-or-later and libandroid-shmem BSD-3-Clause.
