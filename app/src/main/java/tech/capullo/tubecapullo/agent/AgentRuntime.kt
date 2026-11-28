@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import tech.capullo.tubecapullo.agent.mcp.CapulloMcpServer
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -79,6 +80,7 @@ class AgentRuntime @Inject constructor(
     @ApplicationContext private val context: Context,
     private val appScope: CoroutineScope,
     http: OkHttpClient,
+    private val mcpServer: CapulloMcpServer,
 ) {
     val host: HostInfo = HostInfo.detect(context)
     val env: LinuxEnvironment = LinuxEnvironment(context, host, http)
@@ -168,12 +170,15 @@ class AgentRuntime @Inject constructor(
             var model = primary
             var outcome: AgentChat.Outcome? = null
             var turn: Turn? = null
+            val lease = mcpServer.open()
+            if (lease == null) log("mcp: no loopback port; the turn runs without the app's tools")
+            val mcp = lease?.let { LinuxEnvironment.McpEndpoint(it.url, it.token) }
             try {
                 for ((i, candidate) in models.withIndex()) {
                     model = candidate
                     log("turn: opencode run -m $model")
                     val result = env.withModelCredentials(auth) {
-                        agent.send(text, model, _chat.value.sessionId, ::log, ::append, ::rememberSession)
+                        agent.send(text, model, _chat.value.sessionId, mcp, ::log, ::append, ::rememberSession)
                     }
                     outcome = result
                     // The free limit is the same for every free model; anything else that produced nothing is
@@ -215,6 +220,7 @@ class AgentRuntime @Inject constructor(
                 turn = failed
                 turns = turns + failed
             } finally {
+                mcpServer.close()
                 _chat.update { it.copy(running = false) }
                 writeTranscript()
                 val done = turn

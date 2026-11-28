@@ -10,6 +10,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
@@ -144,13 +145,19 @@ class LinuxEnvironment(private val context: Context, val host: HostInfo, http: O
         File(work, "AGENTS.md").writeText(agentsMd())
     }
 
-    /** Writes OpenCode's config for [model] (an OpenCode model id, or null for its default). */
-    fun configureOpencode(model: String?) {
+    /**
+     * Writes OpenCode's config for [model] (an OpenCode model id, or null for its default).
+     * [mcp] is this app's tool endpoint for the turn, or null when it could not be opened.
+     */
+    fun configureOpencode(model: String?, mcp: McpEndpoint? = null) {
         val config = File(rootfs, "root/.config/opencode").apply { mkdirs() }
-        File(config, "opencode.json").writeText(opencodeConfig(model))
+        File(config, "opencode.json").writeText(opencodeConfig(model, mcp))
     }
 
-    private fun opencodeConfig(model: String?): String {
+    /** The app's MCP endpoint as the guest reaches it: loopback URL and one-time bearer token. */
+    data class McpEndpoint(val url: String, val token: String)
+
+    private fun opencodeConfig(model: String?, mcp: McpEndpoint?): String {
         val config = buildJsonObject {
             put("\$schema", "https://opencode.ai/config.json")
             put("autoupdate", false)
@@ -162,8 +169,28 @@ class LinuxEnvironment(private val context: Context, val host: HostInfo, http: O
                 "permission",
                 buildJsonObject {
                     for (tool in listOf("bash", "edit", "read", "webfetch", "external_directory")) put(tool, "allow")
+                    // The app's own tools (capullo_search, capullo_play_radio, capullo_now_playing):
+                    // every MCP call asks, and `opencode run` rejects every ask unless allowed here.
+                    put("capullo_*", "allow")
                 },
             )
+            if (mcp != null) {
+                put(
+                    "mcp",
+                    buildJsonObject {
+                        put(
+                            "capullo",
+                            buildJsonObject {
+                                put("type", "remote")
+                                put("url", mcp.url)
+                                putJsonObject("headers") { put("authorization", "Bearer ${mcp.token}") }
+                                put("oauth", false)
+                                put("timeout", MCP_TIMEOUT_MS)
+                            },
+                        )
+                    },
+                )
+            }
             // OpenCode otherwise spends a model call naming every new session.
             put("agent", buildJsonObject { put("title", buildJsonObject { put("disable", true) }) })
             model?.let { put("model", it) }
@@ -177,6 +204,13 @@ class LinuxEnvironment(private val context: Context, val host: HostInfo, http: O
         Alpine Linux ${Artifacts.ALPINE_VERSION} (musl, PRoot) inside the CapulloTube app on ${host.device}, Android ${host.release} (API ${host.api}).
         No systemd, Docker or KVM; `apk add <package>` works. You run on a phone, with a phone's memory and
         battery: prefer small installs and short commands.
+
+        # The app's tools
+
+        When they are listed, `capullo_search`, `capullo_play_radio` and `capullo_now_playing` act on the
+        CapulloTube app itself (search YouTube, start a radio from a song, read what plays). Use them for
+        anything about the music instead of shell commands. If `capullo_play_radio` says the app refused
+        to start playback, tell the user to bring CapulloTube to the front and try again.
 
         # When things go wrong
 
@@ -356,6 +390,9 @@ class LinuxEnvironment(private val context: Context, val host: HostInfo, http: O
     companion object {
         /** The bash tool's shell inside the guest (assets/guest/tool-shell.sh). */
         const val TOOL_SHELL = "/opt/tubecapullo/tool-shell.sh"
+
+        /** Per-request MCP timeout: a YouTube search or a radio start can take several seconds. */
+        private const val MCP_TIMEOUT_MS = 60_000
 
         fun fingerprintKey(): String = "${Build.FINGERPRINT}|${Build.VERSION.SDK_INT}"
     }

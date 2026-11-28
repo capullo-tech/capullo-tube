@@ -85,6 +85,7 @@ class AgentChat(private val env: LinuxEnvironment) {
 
     /**
      * Runs one turn for [prompt] as [model], continuing [sessionId] (null starts a new session).
+     * [mcp] is the app's tool endpoint for this turn, or null to run without the app's tools.
      * Every text, tool call and error is passed to [onItem] as it arrives, [onSession] once the
      * session id is known, and [log] gets a readable line per event.
      */
@@ -92,11 +93,12 @@ class AgentChat(private val env: LinuxEnvironment) {
         prompt: String,
         model: String,
         sessionId: String?,
+        mcp: LinuxEnvironment.McpEndpoint?,
         log: (String) -> Unit,
         onItem: (ChatItem) -> Unit,
         onSession: (String) -> Unit,
     ): Outcome {
-        env.configureOpencode(model)
+        env.configureOpencode(model, mcp)
         env.writeAgentPrompt(prompt)
         val produced = linkedMapOf<String, ChatItem>()
         val errors = mutableListOf<String>()

@@ -128,7 +128,7 @@ tunnel is up.
 
 Debuggable builds carry an [OpenCode](https://opencode.ai) agent in a private Alpine Linux 3.24
 (musl) that runs inside the app through [PRoot](https://github.com/termux/proot): no root, no
-other app. It has no commands of this app yet; it works in its own Linux, as a coding agent would.
+other app. Besides its own Linux it can call three functions of this app (below).
 *Settings › Developer › Agent debug* (or `--es dbg agent`) has four parts:
 
 1. **Set up** (about 30 s on Wi-Fi): six steps, each skipped when its work is already there, so
@@ -144,6 +144,28 @@ other app. It has no commands of this app yet; it works in its own Linux, as a c
    arrive. Every message is one `opencode run -s <session>` turn in `/root/work`, so the agent
    remembers the earlier turns. ↻ starts a new session.
 4. The message box. **Stop** ends the setup or the turn and kills the guest's processes.
+
+### The app's tools
+
+While a turn runs, the app serves MCP (Streamable HTTP, JSON-RPC answered as JSON) on a loopback
+port, and the guest's `opencode.json` points OpenCode at it as the remote server `capullo` with a
+one-time bearer token; the endpoint closes when the turn ends. Every request needs that token,
+because any app on the phone can reach a loopback port. Three tools, each a call into the same
+singletons the UI drives:
+
+| Tool | What it does |
+|---|---|
+| `capullo_search` | YouTube search: `query`, optional `limit` (1–20). Returns ids, titles, uploaders, durations. |
+| `capullo_play_radio` | Starts a song radio from `video_id` (id or URL) or `query` (first result). Reports what started, or that the app refused the start. |
+| `capullo_now_playing` | The current song, playing/buffering/paused, the station, position and the next few songs. |
+
+OpenCode asks permission for every MCP call and `opencode run` rejects every ask, so the config
+allows `capullo_*`. The tools are listed in the guest's `AGENTS.md`. Code: `agent/mcp/`
+(`McpProtocol`, `CapulloMcpServer`, `CapulloTools`).
+
+On the SM-A730F (Android 9) a start also lands while the app is behind the launcher: the process
+that hosts the agent has a foreground service, so Android lets it start the media service. On
+Android 12+ a background start is refused; the tool then says so.
 
 About 190 MB to download and about 365 MB on disk: Alpine itself is 8.5 MB of that, the apk
 packages 30 MB and OpenCode 219 MB; on its first run OpenCode also installs about 110 MB of its own
