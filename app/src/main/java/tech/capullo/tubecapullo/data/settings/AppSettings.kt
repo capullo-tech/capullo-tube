@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import tech.capullo.audio.player.DeviceSilence
 import tech.capullo.tubecapullo.BuildConfig
 import tech.capullo.tubecapullo.data.similar.SimilarDepth
 import java.io.IOException
@@ -234,6 +235,38 @@ class AppSettings private constructor(
         _historyRetention.value = retention
     }
 
+    // What brings the sound back after earphones or a Bluetooth speaker disconnected. The rule,
+    // the default and the choices of the time are DeviceSilence's (capullo-audio).
+    private val _resumeOnReconnect = MutableStateFlow(saved[RESUME_ON_RECONNECT] ?: true)
+
+    val resumeOnReconnect: StateFlow<Boolean> = _resumeOnReconnect.asStateFlow()
+
+    fun setResumeOnReconnect(enabled: Boolean) {
+        save { it[RESUME_ON_RECONNECT] = enabled }
+        _resumeOnReconnect.value = enabled
+    }
+
+    private val _resumeOnAppOpen = MutableStateFlow(saved[RESUME_ON_APP_OPEN] ?: true)
+
+    val resumeOnAppOpen: StateFlow<Boolean> = _resumeOnAppOpen.asStateFlow()
+
+    fun setResumeOnAppOpen(enabled: Boolean) {
+        save { it[RESUME_ON_APP_OPEN] = enabled }
+        _resumeOnAppOpen.value = enabled
+    }
+
+    private val _reconnectWindowMin = MutableStateFlow(reconnectWindowOf(saved[RECONNECT_WINDOW_MIN]))
+
+    /** One of [DeviceSilence.RECONNECT_WINDOW_CHOICES_MIN]. */
+    val reconnectWindowMin: StateFlow<Int> = _reconnectWindowMin.asStateFlow()
+
+    /** Anything but one of [DeviceSilence.RECONNECT_WINDOW_CHOICES_MIN] is not stored. */
+    fun setReconnectWindowMin(minutes: Int) {
+        if (minutes !in DeviceSilence.RECONNECT_WINDOW_CHOICES_MIN) return
+        save { it[RECONNECT_WINDOW_MIN] = minutes }
+        _reconnectWindowMin.value = minutes
+    }
+
     companion object {
         /** Reads [store] and returns the settings it holds. */
         suspend fun load(store: DataStore<Preferences>, scope: CoroutineScope): AppSettings = AppSettings(store, store.data.defaultsOnReadError(STORE_NAME).first(), scope)
@@ -276,6 +309,9 @@ class AppSettings private constructor(
         private val SIMILAR_ONLINE = booleanPreferencesKey("similar_online")
         private val SIMILAR_DEPTH = stringPreferencesKey("similar_depth")
         private val LASTFM_API_KEY = stringPreferencesKey("lastfm_api_key")
+        private val RESUME_ON_RECONNECT = booleanPreferencesKey("resume_on_reconnect")
+        private val RESUME_ON_APP_OPEN = booleanPreferencesKey("resume_on_app_open")
+        private val RECONNECT_WINDOW_MIN = intPreferencesKey("reconnect_window_min")
     }
 }
 
@@ -306,6 +342,10 @@ internal fun songsPerLikeOf(count: Int): Int {
 }
 
 internal fun lyricsDelayOf(delayMs: Int): Int = delayMs.coerceIn(-AppSettings.MAX_LYRICS_DELAY_MS, AppSettings.MAX_LYRICS_DELAY_MS)
+
+/** A stored reconnect time that is no longer one of the choices reads as the default. */
+internal fun reconnectWindowOf(stored: Int?): Int = stored?.takeIf { it in DeviceSilence.RECONNECT_WINDOW_CHOICES_MIN }
+    ?: DeviceSilence.DEFAULT_RECONNECT_WINDOW_MIN
 
 internal fun decodeChartRegions(stored: String?, legacy: String?): List<String> = when {
     stored != null -> stored.split(CHART_REGION_SEPARATOR).filter { it.isNotBlank() }

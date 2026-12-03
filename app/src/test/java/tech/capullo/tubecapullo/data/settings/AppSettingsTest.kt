@@ -32,6 +32,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import tech.capullo.audio.player.DeviceSilence
 import tech.capullo.tubecapullo.data.similar.SimilarDepth
 import java.io.File
 
@@ -192,6 +193,26 @@ class AppSettingsTest {
             }
             assertEquals("asked $asked", kept, process { settings, _ -> settings.songsPerLike.value })
         }
+    }
+
+    @Test
+    fun `the reconnect time is always one of the offered choices`() {
+        val chosen = DeviceSilence.RECONNECT_WINDOW_CHOICES_MIN.first { it != DeviceSilence.DEFAULT_RECONNECT_WINDOW_MIN }
+        process { settings, store ->
+            settings.setReconnectWindowMin(chosen)
+            // A time the Settings never offer, as a stale caller might pass, changes nothing.
+            settings.setReconnectWindowMin(chosen + 1)
+            assertEquals(chosen, settings.reconnectWindowMin.value)
+            store.awaitSaved { it[intPreferencesKey("reconnect_window_min")] == chosen }
+        }
+        assertEquals(chosen, process { settings, _ -> settings.reconnectWindowMin.value })
+
+        // A stored time that is no longer offered reads as the default.
+        process { _, store -> store.edit { it[intPreferencesKey("reconnect_window_min")] = chosen + 1 } }
+        assertEquals(
+            DeviceSilence.DEFAULT_RECONNECT_WINDOW_MIN,
+            process { settings, _ -> settings.reconnectWindowMin.value },
+        )
     }
 
     @Test

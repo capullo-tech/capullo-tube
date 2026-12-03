@@ -25,6 +25,7 @@ import tech.capullo.tubecapullo.data.settings.AppSettingsLoader
 import tech.capullo.tubecapullo.links.LinkVia
 import tech.capullo.tubecapullo.links.LinksViewModel
 import tech.capullo.tubecapullo.player.PlaybackService
+import tech.capullo.tubecapullo.snapcast.SnapcastManager
 import tech.capullo.tubecapullo.ui.debug.DebugCommands
 import tech.capullo.tubecapullo.ui.nav.Route
 import tech.capullo.tubecapullo.ui.nav.TubeApp
@@ -39,6 +40,14 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var settingsLoader: AppSettingsLoader
 
+    @Inject lateinit var snapcast: SnapcastManager
+
+    /**
+     * This activity was built again only for a new configuration (rotation, dark mode, font
+     * size): nobody opened the app, so the start that follows is not "the app is opened".
+     */
+    private var restartingForConfiguration = false
+
     private val links: LinksViewModel by viewModels()
 
     private val notificationPermission =
@@ -52,6 +61,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restartingForConfiguration = savedInstanceState?.getBoolean(KEY_CONFIGURATION_CHANGE) == true
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -90,6 +100,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // "The app is opened" for a phone that is silent after its earphones disconnected
+    // (DeviceSilence). A state saved for a configuration change says so; one saved before the
+    // process was stopped does not, and coming back to the app from it is an opening.
+    override fun onStart() {
+        super.onStart()
+        if (!restartingForConfiguration) snapcast.appOpened()
+        restartingForConfiguration = false
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_CONFIGURATION_CHANGE, isChangingConfigurations)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -115,5 +139,9 @@ class MainActivity : ComponentActivity() {
             }
             Intent.ACTION_VIEW -> links.handle(LinkVia.VIEW, intent.dataString)
         }
+    }
+
+    private companion object {
+        const val KEY_CONFIGURATION_CHANGE = "configuration_change"
     }
 }

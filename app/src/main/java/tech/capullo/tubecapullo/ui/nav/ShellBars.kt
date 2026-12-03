@@ -36,7 +36,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import coil.compose.AsyncImage
 import kotlinx.coroutines.flow.Flow
+import tech.capullo.audio.player.DeviceSilence
 import tech.capullo.audio.snapcast.SnapclientProcess
+import tech.capullo.audio.ui.DeviceSilenceText
 import tech.capullo.tubecapullo.data.youtube.YtVideo
 import tech.capullo.tubecapullo.player.PlaybackCoordinator
 import tech.capullo.tubecapullo.station.LikeEffect
@@ -51,6 +53,7 @@ import tech.capullo.tubecapullo.util.TitleCleaner
 internal fun NowPlayingBar(
     video: YtVideo,
     state: PlaybackCoordinator.State,
+    silence: DeviceSilence.Status,
     isLiked: Boolean,
     likeEffects: Flow<LikeEffect>,
     rollOvers: Flow<RollOver>,
@@ -81,7 +84,10 @@ internal fun NowPlayingBar(
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                 )
-                video.uploader?.let {
+                // Silent on this device after a disconnect: say why the button shows Play while
+                // the broadcast plays for the others.
+                val line = if (silence.silentHere) DeviceSilenceText.silentLine(silence.cause) else video.uploader
+                line?.let {
                     Text(
                         it,
                         style = MaterialTheme.typography.bodySmall,
@@ -107,16 +113,17 @@ internal fun NowPlayingBar(
                 )
             }
             Box(Modifier.size(Dimens.MINI_BAR_BUTTON_SIZE), contentAlignment = Alignment.Center) {
-                if (state.isBuffering) {
+                if (state.isBuffering && !silence.silentHere) {
                     BufferRing(state.bufferProgress, Modifier.size(Dimens.MINI_BAR_SPINNER_SIZE))
                 } else {
+                    val showsPause = state.isPlaying && !silence.silentHere
                     IconButton(
                         onClick = onTogglePlayPause,
                         modifier = Modifier.size(Dimens.MINI_BAR_BUTTON_SIZE),
                     ) {
                         Icon(
-                            if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (state.isPlaying) "Pause" else "Play",
+                            if (showsPause) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (showsPause) "Pause" else "Play",
                             modifier = Modifier.size(Dimens.MINI_BAR_ICON_SIZE),
                         )
                     }
@@ -136,12 +143,18 @@ internal fun NowPlayingBar(
 /**
  * Shown while this device plays a station it joined: tap for the multiroom sheet, or Leave. It
  * says whether the station is actually heard: the bar is all the Home screen shows of a join.
+ *
+ * While the earphones rule holds this phone back ([silence]: silent here, or the station paused
+ * because nobody else listened) it offers Play, which brings the sound back. A phone that only
+ * joined has no other Play: nothing of it plays in this phone's own player.
  */
 @Composable
 internal fun ListeningBar(
     host: String,
     connection: SnapclientProcess.ConnectionState,
+    silence: DeviceSilence.Status,
     onOpen: () -> Unit,
+    onPlay: () -> Unit,
     onLeave: () -> Unit,
 ) {
     val failed = connection == SnapclientProcess.ConnectionState.ERROR
@@ -161,17 +174,35 @@ internal fun ListeningBar(
                 modifier = Modifier.size(Dimens.MINI_BAR_ICON_SIZE),
             )
             Spacer(Modifier.width(Dimens.MINI_BAR_ART_TEXT_GAP))
-            Text(
-                when (connection) {
-                    SnapclientProcess.ConnectionState.STARTING -> "Connecting to $host…"
-                    SnapclientProcess.ConnectionState.CONNECTED -> "Listening to $host"
-                    SnapclientProcess.ConnectionState.ERROR -> "Can't reach $host"
-                },
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    when (connection) {
+                        SnapclientProcess.ConnectionState.STARTING -> "Connecting to $host…"
+                        SnapclientProcess.ConnectionState.CONNECTED -> "Listening to $host"
+                        SnapclientProcess.ConnectionState.ERROR -> "Can't reach $host"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (silence.silentHere) {
+                    Text(
+                        DeviceSilenceText.silentLine(silence.cause),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (silence.hold != DeviceSilence.Hold.NONE) {
+                IconButton(onClick = onPlay, modifier = Modifier.size(Dimens.MINI_BAR_BUTTON_SIZE)) {
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        contentDescription = "Play",
+                        modifier = Modifier.size(Dimens.MINI_BAR_ICON_SIZE),
+                    )
+                }
+            }
             TextButton(onClick = onLeave) { Text("Leave") }
         }
     }

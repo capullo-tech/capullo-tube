@@ -103,8 +103,14 @@ class PlaybackService : MediaSessionService() {
     private val snapNowPlaying = MutableStateFlow(NowPlaying.EMPTY)
 
     private val snapController = object : PlaybackController {
+        // Another listener's Play is not a press on this phone: it plays the broadcast, and a
+        // phone that is silent after a disconnect stays silent. Its Pause is a pause somebody asked
+        // for, which a reconnect must not undo.
         override fun play() = runOnMain { player?.play() }
-        override fun pause() = runOnMain { player?.pause() }
+        override fun pause() = runOnMain {
+            snapcastManager.pausedByRequest()
+            player?.pause()
+        }
 
         override fun next() = runOnMain { serviceScope.launch { skipCurrent() } }
 
@@ -174,6 +180,9 @@ class PlaybackService : MediaSessionService() {
                     .build(),
                 false,
             )
+            // ExoPlayer must not pause on its own when the earphones go: the broadcast may have
+            // other listeners. The rule for that lives in DeviceSilence (capullo-audio), wired in
+            // SnapcastManager.
             .setHandleAudioBecomingNoisy(false)
             .build()
         player = exo
@@ -184,6 +193,7 @@ class PlaybackService : MediaSessionService() {
                 playerIsPlaying = isPlaying
                 if (isPlaying) {
                     fifoSink?.enableWrites()
+                    snapcastManager.ownBroadcastPlays()
                     snapcastManager.startBroadcast(snapNowPlaying, snapController)
                     snapcastManager.reclaimAudioFocus()
                 }
@@ -248,7 +258,23 @@ class PlaybackService : MediaSessionService() {
                 recoverStream("error")
             }
         })
-        val forwardingPlayer = object : ForwardingPlayer(exo) {
+        snapcastManager.localPlayer = object : SnapcastManager.LocalPlayer {
+            override val playing: Boolean
+                get() = exo.playWhenReady &&
+                    (exo.playbackState == Player.STATE_BUFFERING || exo.playbackState == Player.STATE_READY)
+
+            override fun play() = exo.play()
+
+            override fun pause() = exo.pause()
+        }
+        // The session sees the station's skips over the earphones rule over ExoPlayer.
+        val sessionPlayer = DeviceSilencePlayer(
+            exo,
+            silentHere = { snapcastManager.silentHere },
+            playPressedHere = snapcastManager::playPressedHere,
+            pausedHere = snapcastManager::pausedByRequest,
+        )
+        val forwardingPlayer = object : ForwardingPlayer(sessionPlayer) {
             override fun getAvailableCommands(): Player.Commands = super.getAvailableCommands()
                 .buildUpon()
                 .addAll(*FORCED_COMMANDS)
@@ -379,16 +405,25 @@ class PlaybackService : MediaSessionService() {
                 }
         }
         launchPlayerTickers(exo)
+        // The silence changes the play state the session shows, without ExoPlayer changing.
+        serviceScope.launch {
+            snapcastManager.state.map { it.silence.silentHere }.distinctUntilChanged().collect {
+                sessionPlayer.silenceChanged()
+            }
+        }
         serviceScope.launch {
             coordinator.commands.collect { cmd ->
                 when (cmd) {
-                    PlaybackCoordinator.Command.TOGGLE_PLAY_PAUSE -> {
-                        if (exo.playbackState == Player.STATE_ENDED) {
+                    // The app's own button goes through the session's player, as the notification's
+                    // does: on a phone that is silent after a disconnect it is a Play, which brings
+                    // the sound back here.
+                    PlaybackCoordinator.Command.TOGGLE_PLAY_PAUSE -> when {
+                        exo.playbackState == Player.STATE_ENDED -> {
                             exo.seekTo(0)
-                            exo.playWhenReady = true
-                        } else {
-                            exo.playWhenReady = !exo.playWhenReady
+                            sessionPlayer.play()
                         }
+                        sessionPlayer.playWhenReady -> sessionPlayer.pause()
+                        else -> sessionPlayer.play()
                     }
                     PlaybackCoordinator.Command.PAUSE -> exo.playWhenReady = false
                     PlaybackCoordinator.Command.NEXT ->
@@ -640,6 +675,18 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession
 
+    /**
+     * While this phone is silent after a disconnect, its session reports a paused player (see
+     * [DeviceSilencePlayer]), and Media3 would put the service into the background after its
+     * foreground timeout. The broadcast still plays for the others, and a background service is
+     * stopped by Android soon after the app leaves the screen: so it stays in the foreground for as
+     * long as ExoPlayer plays.
+     */
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        val playsForOthers = snapcastManager.silentHere && player?.playWhenReady == true
+        super.onUpdateNotification(session, startInForegroundRequired || playsForOthers)
+    }
+
     override fun dump(fd: FileDescriptor?, writer: PrintWriter?, args: Array<out String>?) {
         if (writer == null) return
         stationEngine.dump(writer)
@@ -666,6 +713,7 @@ class PlaybackService : MediaSessionService() {
         // with it: the next session opens no public link until asked again.
         tunnelManager.setRequested(false)
         tunnelManager.stop()
+        snapcastManager.localPlayer = null
         snapcastManager.stopBroadcast()
         fifoSink?.close()
         fifoSink = null

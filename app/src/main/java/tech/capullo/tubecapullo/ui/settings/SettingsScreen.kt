@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import tech.capullo.audio.ui.DeviceSilenceControls
 import tech.capullo.tubecapullo.data.settings.AppSettings
 import tech.capullo.tubecapullo.data.settings.HistoryRetention
 import tech.capullo.tubecapullo.data.settings.LikeMode
@@ -106,6 +107,9 @@ fun SettingsScreen(
     val similarDepth by viewModel.similarDepth.collectAsStateWithLifecycle()
     val lastfmApiKey by viewModel.lastfmApiKey.collectAsStateWithLifecycle()
     val lastfmStatus by viewModel.lastfmStatus.collectAsStateWithLifecycle()
+    val resumeOnReconnect by viewModel.resumeOnReconnect.collectAsStateWithLifecycle()
+    val reconnectWindowMin by viewModel.reconnectWindowMin.collectAsStateWithLifecycle()
+    val resumeOnAppOpen by viewModel.resumeOnAppOpen.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showChartsDialog by rememberSaveable { mutableStateOf(false) }
     var showLikeModeDialog by rememberSaveable { mutableStateOf(false) }
@@ -334,6 +338,16 @@ fun SettingsScreen(
                         }
                     },
                 ),
+            )
+            HorizontalDivider()
+            SectionHeader("Earphones and speakers")
+            DeviceSilenceControls(
+                resumeOnReconnect = resumeOnReconnect,
+                onResumeOnReconnectChange = viewModel::setResumeOnReconnect,
+                reconnectWindowMin = reconnectWindowMin,
+                onReconnectWindowChange = viewModel::setReconnectWindowMin,
+                resumeOnAppOpen = resumeOnAppOpen,
+                onResumeOnAppOpenChange = viewModel::setResumeOnAppOpen,
             )
             HorizontalDivider()
             SectionHeader("History")
