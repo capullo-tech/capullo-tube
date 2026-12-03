@@ -172,12 +172,20 @@ private fun ShellBottomBar(
     val station by shell.station.collectAsStateWithLifecycle()
     Column {
         snapcast.listeningTo?.let { host ->
-            ListeningBar(host, snapcast.clientConnection, onOpen = onOpenMultiroom, onLeave = shell::leaveStation)
+            ListeningBar(
+                host,
+                snapcast.clientConnection,
+                snapcast.silence,
+                onOpen = onOpenMultiroom,
+                onPlay = shell::playHere,
+                onLeave = shell::leaveStation,
+            )
         }
         playerState.video?.let { video ->
             NowPlayingBar(
                 video = video,
                 state = playerState,
+                silence = snapcast.silence,
                 isLiked = video.videoId in (if (station.albumMode) likedAlbumIds else likedIds),
                 likeEffects = shell.likeEffects,
                 rollOvers = shell.rollOvers,

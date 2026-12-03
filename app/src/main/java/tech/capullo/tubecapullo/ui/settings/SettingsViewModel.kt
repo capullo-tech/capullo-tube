@@ -139,4 +139,16 @@ class SettingsViewModel @Inject constructor(
     fun setHistoryRetention(retention: HistoryRetention) = appSettings.setHistoryRetention(retention)
 
     fun clearPlayHistory() = playHistoryRetention.clear()
+
+    val resumeOnReconnect: StateFlow<Boolean> = appSettings.resumeOnReconnect
+
+    fun setResumeOnReconnect(enabled: Boolean) = appSettings.setResumeOnReconnect(enabled)
+
+    val reconnectWindowMin: StateFlow<Int> = appSettings.reconnectWindowMin
+
+    fun setReconnectWindowMin(minutes: Int) = appSettings.setReconnectWindowMin(minutes)
+
+    val resumeOnAppOpen: StateFlow<Boolean> = appSettings.resumeOnAppOpen
+
+    fun setResumeOnAppOpen(enabled: Boolean) = appSettings.setResumeOnAppOpen(enabled)
 }

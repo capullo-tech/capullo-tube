@@ -36,4 +36,9 @@ class ShellViewModel @Inject constructor(
     }
 
     fun leaveStation() = snapcast.leave()
+
+    /** The Listening bar's Play while the earphones rule holds this phone back. */
+    fun playHere() {
+        snapcast.playPressedHere()
+    }
 }

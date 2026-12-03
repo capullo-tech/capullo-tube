@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
+import tech.capullo.audio.player.DeviceSilence
+import tech.capullo.audio.ui.DeviceSilenceText
 import tech.capullo.tubecapullo.R
 import tech.capullo.tubecapullo.data.youtube.YtVideo
 import tech.capullo.tubecapullo.player.PlaybackCoordinator
@@ -152,6 +154,7 @@ fun PlayerScreen(
                 PortraitPlayer(
                     video = video,
                     state = state,
+                    silence = snapState.silence,
                     station = station,
                     albumArt = albumArt,
                     isLiked = video.videoId in (if (station.albumMode) likedAlbumIds else likedIds),
@@ -197,6 +200,7 @@ private fun StationTitle(station: StationState) {
 private fun PortraitPlayer(
     video: YtVideo,
     state: PlaybackCoordinator.State,
+    silence: DeviceSilence.Status,
     station: StationState,
     albumArt: ByteArray?,
     isLiked: Boolean,
@@ -258,7 +262,16 @@ private fun PortraitPlayer(
         ) {
             val durationMs = state.durationMs.takeIf { it > 0 } ?: (video.durationSeconds * 1000)
             SeekBar(durationMs, viewModel.position, onSeek = viewModel::seekTo)
-            ControlBar(state, station, viewModel)
+            // Silent on this device after a disconnect: say why the button shows Play while the
+            // broadcast plays for the others.
+            if (silence.silentHere) {
+                Text(
+                    DeviceSilenceText.silentLine(silence.cause),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            ControlBar(state, silence, station, viewModel)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -387,6 +400,7 @@ private val ORDER_ICON_SIZE = 26.dp
 @Composable
 private fun ControlBar(
     state: PlaybackCoordinator.State,
+    silence: DeviceSilence.Status,
     station: StationState,
     viewModel: PlayerViewModel,
 ) {
@@ -410,14 +424,17 @@ private fun ControlBar(
             Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(40.dp))
         }
         Box(contentAlignment = Alignment.Center) {
+            val showsPause = state.isPlaying && !silence.silentHere
             FilledIconButton(onClick = viewModel::togglePlayPause, modifier = Modifier.size(68.dp)) {
                 Icon(
-                    if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (state.isPlaying) "Pause" else "Play",
+                    if (showsPause) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (showsPause) "Pause" else "Play",
                     modifier = Modifier.size(40.dp),
                 )
             }
-            if (state.isBuffering) BufferRing(state.bufferProgress, Modifier.size(76.dp), strokeWidth = 2.dp)
+            if (state.isBuffering && !silence.silentHere) {
+                BufferRing(state.bufferProgress, Modifier.size(76.dp), strokeWidth = 2.dp)
+            }
         }
         IconButton(onClick = viewModel::next, modifier = Modifier.size(56.dp)) {
             Icon(
