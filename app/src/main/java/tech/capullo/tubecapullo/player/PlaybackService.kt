@@ -42,8 +42,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tech.capullo.audio.contracts.NowPlaying
 import tech.capullo.audio.contracts.PlaybackController
-import tech.capullo.audio.player.FifoAudioBufferSink
-import tech.capullo.audio.player.FifoFormat
+import tech.capullo.audio.player.SnapcastPcmFormat
+import tech.capullo.audio.player.SnapcastPcmSink
 import tech.capullo.audio.snapcast.SnapcastArt
 import tech.capullo.audio.snapcast.SnapcastArtwork
 import tech.capullo.audio.snapcast.SnapcastRemoteArt
@@ -95,7 +95,7 @@ class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
     private var player: ExoPlayer? = null
-    private var fifoSink: FifoAudioBufferSink? = null
+    private var pcmSink: SnapcastPcmSink? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     @Volatile private var playerIsPlaying = false
@@ -136,10 +136,8 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
 
-        val fifoPath = snapcastManager.prepareBroadcast()
-        val sink = FifoAudioBufferSink(fifoPath, enableKeepAlive = false).also {
-            fifoSink = it
-            it.open()
+        val sink = SnapcastPcmSink({ snapcastManager.currentServer }, enableKeepAlive = false).also {
+            pcmSink = it
         }
 
         val renderersFactory = object : DefaultRenderersFactory(this) {
@@ -155,7 +153,7 @@ class PlaybackService : MediaSessionService() {
                 .setEnableFloatOutput(false)
                 .setAudioProcessorChain(
                     DefaultAudioSink.DefaultAudioProcessorChain(
-                        *FifoFormat.stage(),
+                        *SnapcastPcmFormat.stage(),
                         TeeAudioProcessor(sink),
                     ),
                 )
@@ -192,7 +190,7 @@ class PlaybackService : MediaSessionService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playerIsPlaying = isPlaying
                 if (isPlaying) {
-                    fifoSink?.enableWrites()
+                    pcmSink?.enableWrites()
                     snapcastManager.ownBroadcastPlays()
                     snapcastManager.startBroadcast(snapNowPlaying, snapController)
                     snapcastManager.reclaimAudioFocus()
@@ -715,8 +713,8 @@ class PlaybackService : MediaSessionService() {
         tunnelManager.stop()
         snapcastManager.localPlayer = null
         snapcastManager.stopBroadcast()
-        fifoSink?.close()
-        fifoSink = null
+        pcmSink?.close()
+        pcmSink = null
         mediaSession?.release()
         mediaSession = null
         player?.release()
