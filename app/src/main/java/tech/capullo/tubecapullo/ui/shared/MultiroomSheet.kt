@@ -24,7 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.lifecycle.HiltViewModel
-import tech.capullo.audio.snapcast.SnapclientProcess
+import tech.capullo.audio.snapcast.Snapclient
 import tech.capullo.audio.tunnel.TunnelManager
 import tech.capullo.audio.ui.PublicLinkState
 import tech.capullo.audio.ui.SnapcastControlSheet
@@ -107,7 +107,7 @@ fun MultiroomSheet(onDismiss: () -> Unit, viewModel: MultiroomViewModel = hiltVi
 @Composable
 private fun ListeningSheet(
     host: String,
-    connection: SnapclientProcess.ConnectionState,
+    connection: Snapclient.ConnectionState,
     deviceCount: Int,
     onShowDevices: () -> Unit,
     onLeave: () -> Unit,
@@ -133,9 +133,9 @@ private fun ListeningSheet(
             )
             Text(
                 when (connection) {
-                    SnapclientProcess.ConnectionState.STARTING -> "Connecting…"
-                    SnapclientProcess.ConnectionState.CONNECTED -> "Connected. Playing here in sync with the station."
-                    SnapclientProcess.ConnectionState.ERROR -> "Can't reach the station."
+                    Snapclient.ConnectionState.STARTING -> "Connecting…"
+                    Snapclient.ConnectionState.CONNECTED -> "Connected. Playing here in sync with the station."
+                    Snapclient.ConnectionState.ERROR -> "Can't reach the station."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

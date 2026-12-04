@@ -37,7 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import coil.compose.AsyncImage
 import kotlinx.coroutines.flow.Flow
 import tech.capullo.audio.player.DeviceSilence
-import tech.capullo.audio.snapcast.SnapclientProcess
+import tech.capullo.audio.snapcast.Snapclient
 import tech.capullo.audio.ui.DeviceSilenceText
 import tech.capullo.tubecapullo.data.youtube.YtVideo
 import tech.capullo.tubecapullo.player.PlaybackCoordinator
@@ -151,13 +151,13 @@ internal fun NowPlayingBar(
 @Composable
 internal fun ListeningBar(
     host: String,
-    connection: SnapclientProcess.ConnectionState,
+    connection: Snapclient.ConnectionState,
     silence: DeviceSilence.Status,
     onOpen: () -> Unit,
     onPlay: () -> Unit,
     onLeave: () -> Unit,
 ) {
-    val failed = connection == SnapclientProcess.ConnectionState.ERROR
+    val failed = connection == Snapclient.ConnectionState.ERROR
     Surface(
         color = if (failed) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
         onClick = onOpen,
@@ -177,9 +177,9 @@ internal fun ListeningBar(
             Column(Modifier.weight(1f)) {
                 Text(
                     when (connection) {
-                        SnapclientProcess.ConnectionState.STARTING -> "Connecting to $host…"
-                        SnapclientProcess.ConnectionState.CONNECTED -> "Listening to $host"
-                        SnapclientProcess.ConnectionState.ERROR -> "Can't reach $host"
+                        Snapclient.ConnectionState.STARTING -> "Connecting to $host…"
+                        Snapclient.ConnectionState.CONNECTED -> "Listening to $host"
+                        Snapclient.ConnectionState.ERROR -> "Can't reach $host"
                     },
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
