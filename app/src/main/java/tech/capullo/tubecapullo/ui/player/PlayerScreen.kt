@@ -46,7 +46,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,7 +71,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import tech.capullo.audio.player.DeviceSilence
+import tech.capullo.audio.snapcast.isLocal
 import tech.capullo.audio.ui.DeviceSilenceText
+import tech.capullo.audio.ui.lyrics.LyricsCard
+import tech.capullo.audio.ui.lyrics.LyricsCardSpace
+import tech.capullo.audio.ui.lyrics.LyricsSheet
+import tech.capullo.audio.ui.lyrics.LyricsTab
+import tech.capullo.audio.ui.lyrics.LyricsTabSpace
 import tech.capullo.tubecapullo.R
 import tech.capullo.tubecapullo.data.youtube.YtVideo
 import tech.capullo.tubecapullo.player.PlaybackCoordinator
@@ -88,7 +93,12 @@ import tech.capullo.tubecapullo.ui.upnext.UpNextText
 import tech.capullo.tubecapullo.util.ShareLink
 import kotlin.math.abs
 
-internal val ART_SWIPE_THRESHOLD = 90.dp
+/**
+ * A drag this far on the album art counts as a swipe. capullo-audio-ui uses the same distance
+ * for the swipe up on the lyrics card and tab (`SWIPE_UP_THRESHOLD` in its `LyricsViews.kt`), so
+ * that every swipe on the Player needs the same travel; change the two together.
+ */
+private val ART_SWIPE_THRESHOLD = 90.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -166,7 +176,9 @@ fun PlayerScreen(
                     albumArt = albumArt,
                     isLiked = video.videoId in (if (station.albumMode) likedAlbumIds else likedIds),
                     viewModel = viewModel,
-                    connectedOthers = clients.count { it.connected && it.id != viewModel.localClientId },
+                    connectedOthers = clients.count {
+                        it.connected && !it.isLocal(viewModel.localClientId)
+                    },
                     anyConnected = clients.any { it.connected },
                     likeChip = likeChip,
                     lyrics = lyrics,
@@ -315,9 +327,7 @@ private fun PortraitPlayer(
                 )
             }
             lyrics is PlayerLyrics.Shown -> LyricsTab(onOpen = onOpenLyrics, onSwitch = viewModel::toggleLyricsCard, modifier = slot)
-            else -> Spacer(
-                slot.navigationBarsPadding().minimumInteractiveComponentSize().height(Dimens.PLAYER_LYRICS_TAB_HEIGHT),
-            )
+            else -> LyricsTabSpace(slot)
         }
     }
 }

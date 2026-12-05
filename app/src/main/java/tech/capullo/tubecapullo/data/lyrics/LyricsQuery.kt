@@ -4,8 +4,6 @@ import tech.capullo.tubecapullo.util.TitleCleaner
 
 data class LyricsQuery(val artist: String?, val title: String) {
 
-    val searchText: String get() = listOfNotNull(artist, title).joinToString(" ")
-
     companion object {
 
         fun of(title: String, uploader: String?): LyricsQuery? {

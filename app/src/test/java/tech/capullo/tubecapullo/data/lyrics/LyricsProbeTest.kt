@@ -4,15 +4,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import okhttp3.OkHttpClient
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
+import tech.capullo.audio.lyrics.Lrc
+import tech.capullo.audio.lyrics.LrclibClient
+import tech.capullo.audio.lyrics.LrclibMatch
+import tech.capullo.audio.lyrics.LrclibRecord
 import tech.capullo.tubecapullo.data.youtube.YouTubeError
 import tech.capullo.tubecapullo.data.youtube.YouTubeExtractorClient
 import tech.capullo.tubecapullo.data.youtube.YtVideo
 import tech.capullo.tubecapullo.data.youtube.probeClient
+import tech.capullo.tubecapullo.di.LRCLIB_USER_AGENT
 import tech.capullo.tubecapullo.station.StationEngine
 import java.util.Locale
 import kotlin.math.abs
@@ -25,7 +29,7 @@ class LyricsProbeTest {
     @Before
     fun setUp() {
         assumeTrue("set YT_SMOKE=1 to run the probe", System.getenv("YT_SMOKE") == "1")
-        lrclib = LrclibClient(OkHttpClient())
+        lrclib = LrclibClient(LRCLIB_USER_AGENT)
         youtube = probeClient()
     }
 
@@ -73,7 +77,7 @@ class LyricsProbeTest {
     private suspend fun lookUp(song: Song): Lookup {
         val query = LyricsQuery.of(song.title, song.uploader)
         val started = System.nanoTime()
-        val result = runCatching { query?.let { lrclib.find(it, song.durationS) } }
+        val result = runCatching { query?.let { lrclib.find(it.artist, it.title, song.durationS) } }
         val ms = (System.nanoTime() - started) / 1_000_000
         delay(PAUSE_MS)
         return Lookup(query, result.getOrNull(), ms, result.exceptionOrNull()?.let { "${it::class.simpleName}: ${it.message}" })
@@ -122,7 +126,7 @@ class LyricsProbeTest {
             .distinctBy { it.id }
             .forEach { song ->
                 val old = LyricsQuery(song.firstRun.artist, song.firstRun.title)
-                val again = runCatching { lrclib.find(old, song.durationS) }
+                val again = runCatching { lrclib.find(old.artist, old.title, song.durationS) }
                 delay(PAUSE_MS)
                 println(
                     "PROBE lost id=${song.id} firstRunQuery=\"${old.artist} | ${old.title}\" " +
@@ -176,7 +180,7 @@ class LyricsProbeTest {
             val block = DescriptionLyrics.extract(description) ?: return@forEach
             accepted++
             val record = LyricsQuery.of(video.title, video.uploader)
-                ?.let { query -> runCatching { lrclib.find(query, video.durationSeconds) }.getOrNull() }
+                ?.let { query -> runCatching { lrclib.find(query.artist, query.title, video.durationSeconds) }.getOrNull() }
                 ?.record
             delay(PAUSE_MS)
             if (record != null) withLrclib++

@@ -11,6 +11,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import tech.capullo.audio.lyrics.Lrc
+import tech.capullo.audio.lyrics.LrclibClient
+import tech.capullo.audio.lyrics.LrclibMatch
+import tech.capullo.audio.lyrics.Lyrics
+import tech.capullo.audio.lyrics.LyricsSource
 import tech.capullo.tubecapullo.data.history.LyricsDao
 import tech.capullo.tubecapullo.data.history.LyricsEntity
 import tech.capullo.tubecapullo.data.settings.AppSettings
@@ -159,7 +164,7 @@ class LyricsRepository @Inject constructor(
             note = "lrclib=off"
         } else if (query != null) {
             val match = try {
-                lrclib.find(query, video.durationSeconds)
+                lrclib.find(query.artist, query.title, video.durationSeconds)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

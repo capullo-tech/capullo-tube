@@ -57,17 +57,7 @@ object Dimens {
 
     val PLAYER_ORDER_BUTTON_SIZE = 40.dp
 
-    val PLAYER_LYRICS_CARD_HEIGHT = 64.dp
-
-    val PLAYER_LYRICS_TAB_HEIGHT = 36.dp
-
     val SEARCH_CHIP_SPACING = 6.dp
-
-    const val PLAYER_DRAWER_MAX_HEIGHT_FRACTION = 0.85f
-
-    val PLAYER_DRAWER_HANDLE_SPACE = 48.dp
-
-    val PLAYER_DRAWER_SIDE_MARGIN = 8.dp
 
     const val UP_NEXT_PLAYED_ALPHA = 0.5f
 
