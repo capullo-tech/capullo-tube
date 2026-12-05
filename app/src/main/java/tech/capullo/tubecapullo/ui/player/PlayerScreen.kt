@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
@@ -94,6 +95,7 @@ internal val ART_SWIPE_THRESHOLD = 90.dp
 fun PlayerScreen(
     onBack: () -> Unit,
     onOpenMultiroom: () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.playerState.collectAsStateWithLifecycle()
@@ -135,6 +137,11 @@ fun PlayerScreen(
                     }
                 },
                 title = { StationTitle(station) },
+                actions = {
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+                    }
+                },
             )
         },
     ) { padding ->
