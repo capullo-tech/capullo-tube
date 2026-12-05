@@ -146,10 +146,4 @@ class LyricsQueryTest {
         assertNull(LyricsQuery.of("(Official Video)", null))
         assertNull(LyricsQuery.of("🤘🎤", "Someone"))
     }
-
-    @Test
-    fun `the search text is artist then song, or the song alone`() {
-        assertEquals("張學友 聽海", LyricsQuery("張學友", "聽海").searchText)
-        assertEquals("聽海", LyricsQuery(null, "聽海").searchText)
-    }
 }

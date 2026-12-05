@@ -2,9 +2,9 @@ package tech.capullo.tubecapullo.ui.player
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import tech.capullo.tubecapullo.data.lyrics.LyricLine
-import tech.capullo.tubecapullo.data.lyrics.Lyrics
-import tech.capullo.tubecapullo.data.lyrics.LyricsSource
+import tech.capullo.audio.lyrics.LyricLine
+import tech.capullo.audio.lyrics.Lyrics
+import tech.capullo.audio.lyrics.LyricsSource
 import tech.capullo.tubecapullo.data.lyrics.LyricsState
 
 class PlayerLyricsTest {

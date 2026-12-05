@@ -134,7 +134,8 @@ station/   StationEngine  - radios as chained rounds of YouTube Mix, related vid
 player/    ExoPlayer → PCM → snapfifo   (PlaybackService = foreground media service)
 snapcast/  SnapcastManager - runs snapserver on the phone
 data/youtube/  NewPipeExtractor client: search, streams, related, Mix
-data/lyrics/   LRCLIB client, the artist and title parser, description lyrics, Room cache
+data/lyrics/   the artist and title parser, description lyrics, Room cache. The LRCLIB
+               client, the LRC parser and the lyrics views are in capullo-audio
 data/similar/  Last.fm client, seed name tries, Depth, YouTube resolver with a Room cache
 ```
 

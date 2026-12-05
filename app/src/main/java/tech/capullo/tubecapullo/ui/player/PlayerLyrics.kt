@@ -1,6 +1,6 @@
 package tech.capullo.tubecapullo.ui.player
 
-import tech.capullo.tubecapullo.data.lyrics.Lyrics
+import tech.capullo.audio.lyrics.Lyrics
 import tech.capullo.tubecapullo.data.lyrics.LyricsState
 
 sealed interface PlayerLyrics {

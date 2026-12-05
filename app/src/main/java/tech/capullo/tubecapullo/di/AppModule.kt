@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
+import tech.capullo.audio.lyrics.LrclibClient
 import tech.capullo.audio.tunnel.TunnelManager
 import tech.capullo.tubecapullo.BuildConfig
 import tech.capullo.tubecapullo.data.history.LastfmCacheDao
@@ -27,6 +28,12 @@ import tech.capullo.tubecapullo.data.similar.LastfmSimilarFinder
 import javax.inject.Named
 import javax.inject.Singleton
 import kotlin.random.Random
+
+/**
+ * LRCLIB asks clients to name themselves and link their homepage. Internal for the lyrics probe
+ * test, which asks LRCLIB under the same name.
+ */
+internal const val LRCLIB_USER_AGENT = "CapulloTube (https://github.com/capullo-tech/capullo-tube)"
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -47,6 +54,10 @@ object AppModule {
     @Provides
     @Singleton
     fun provideOkHttpClient(): OkHttpClient = OkHttpClient()
+
+    @Provides
+    @Singleton
+    fun provideLrclibClient(): LrclibClient = LrclibClient(LRCLIB_USER_AGENT)
 
     @Provides
     @Singleton
