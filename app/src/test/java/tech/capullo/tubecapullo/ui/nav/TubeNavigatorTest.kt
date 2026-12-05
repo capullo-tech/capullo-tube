@@ -71,4 +71,31 @@ class TubeNavigatorTest {
         assertTrue(nav.back())
         assertEquals(Route.Home, nav.top)
     }
+
+    @Test
+    fun `Settings from the Player opens above it and Back returns to the Player`() {
+        val nav = navigator()
+        nav.open(Route.Player)
+        nav.openOnTop(Route.Settings)
+        assertEquals(listOf(Route.Home, Route.Player, Route.Settings), nav.stack(Tab.HOME))
+
+        assertTrue(nav.back())
+        assertEquals(Route.Player, nav.top)
+        assertTrue(nav.back())
+        assertEquals(Route.Home, nav.top)
+    }
+
+    @Test
+    fun `Settings from a Player that was opened over Settings still returns to the Player`() {
+        val nav = navigator()
+        nav.open(Route.Settings)
+        nav.open(Route.Player)
+        nav.openOnTop(Route.Settings)
+        assertEquals(listOf(Route.Home, Route.Player, Route.Settings), nav.stack(Tab.HOME))
+
+        assertTrue(nav.back())
+        assertEquals(Route.Player, nav.top)
+        assertTrue(nav.back())
+        assertEquals(Route.Home, nav.top)
+    }
 }

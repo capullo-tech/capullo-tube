@@ -46,6 +46,17 @@ class TubeNavigator(
         }
     }
 
+    /**
+     * Opens a full-screen route above the screen that asks for it, so that Back returns to that
+     * screen. [open] would instead pop down to a copy of the route that is already open below:
+     * with Settings open under the Player, the Player's gear would drop the Player.
+     */
+    fun openOnTop(route: Route) {
+        val stack = stacks.getValue(currentTab)
+        stack.remove(route)
+        stack.add(route)
+    }
+
     fun back(): Boolean {
         val stack = stacks.getValue(currentTab)
         return when {

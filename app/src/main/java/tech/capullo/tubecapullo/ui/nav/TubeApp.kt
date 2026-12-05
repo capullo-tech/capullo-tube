@@ -91,6 +91,7 @@ fun TubeApp(
             PlayerScreen(
                 onBack = { navigator.back() },
                 onOpenMultiroom = openMultiroom,
+                onOpenSettings = { navigator.openOnTop(Route.Settings) },
             )
         }
         entry<Route.Settings> {
