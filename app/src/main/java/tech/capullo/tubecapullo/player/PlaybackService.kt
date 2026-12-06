@@ -103,10 +103,14 @@ class PlaybackService : MediaSessionService() {
     private val snapNowPlaying = MutableStateFlow(NowPlaying.EMPTY)
 
     private val snapController = object : PlaybackController {
-        // Another listener's Play is not a press on this phone: it plays the broadcast, and a
-        // phone that is silent after a disconnect stays silent. Its Pause is a pause somebody asked
-        // for, which a reconnect must not undo.
-        override fun play() = runOnMain { player?.play() }
+        // Another listener's Play is not a press on this phone: it plays the broadcast and takes
+        // the speaker as any Play does, but a phone that is silent after a disconnect stays
+        // silent. Its Pause is a pause somebody asked for, which a reconnect must not undo.
+        override fun play() = runOnMain {
+            takeSpeaker()
+            player?.play()
+        }
+
         override fun pause() = runOnMain {
             snapcastManager.pausedByRequest()
             player?.pause()
@@ -193,7 +197,6 @@ class PlaybackService : MediaSessionService() {
                     pcmSink?.enableWrites()
                     snapcastManager.ownBroadcastPlays()
                     snapcastManager.startBroadcast(snapNowPlaying, snapController)
-                    snapcastManager.reclaimAudioFocus()
                 }
                 coordinator.updateState { it.copy(isPlaying = isPlaying) }
                 publishNowPlaying()
@@ -269,7 +272,7 @@ class PlaybackService : MediaSessionService() {
         val sessionPlayer = DeviceSilencePlayer(
             exo,
             silentHere = { snapcastManager.silentHere },
-            playPressedHere = snapcastManager::playPressedHere,
+            playPressedHere = ::playPressedHere,
             pausedHere = snapcastManager::pausedByRequest,
         )
         val forwardingPlayer = object : ForwardingPlayer(sessionPlayer) {
@@ -367,6 +370,7 @@ class PlaybackService : MediaSessionService() {
 
         stationEngine.onStationStarted = {
             serviceScope.launch {
+                takeSpeaker()
                 retriedVideoId = null
                 coordinator.updateState {
                     PlaybackCoordinator.State(video = stationEngine.videoAt(0), isBuffering = true)
@@ -388,6 +392,7 @@ class PlaybackService : MediaSessionService() {
                 serviceScope.launch {
                     skipMutex.withLock {
                         val index = stationEngine.jumpTo(jump.video, jump.again) ?: return@withLock
+                        takeSpeaker()
                         retriedVideoId = null
                         loop?.advanceTo(index)
                     }
@@ -559,7 +564,30 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    /**
+     * Takes the audio focus for this phone's speaker, and starts the local client again when a
+     * focus loss had stopped it. Only something that somebody pressed gets here: a Play, Next,
+     * Previous, a station or a song that was picked, on this phone or by a listener. Never what
+     * the player does by itself (the queue's next song, a retry, the end of a stall). That took
+     * the speaker from whatever other app the user had started since: on the razr on
+     * 2026-12-06 a browser's audio was paused 9 ms after the next song was ready. The first
+     * start of a broadcast asks for the focus by itself, in startBroadcast. Main thread.
+     */
+    private fun takeSpeaker() = snapcastManager.reclaimAudioFocus()
+
+    /**
+     * Play pressed on this phone, for the session's player. A press that the earphones rule uses
+     * up has brought the sound back or went to the station this phone listens to; any other
+     * plays this phone's own player and takes the speaker.
+     */
+    private fun playPressedHere(): Boolean {
+        if (snapcastManager.playPressedHere()) return true
+        takeSpeaker()
+        return false
+    }
+
     private suspend fun skipCurrent() {
+        takeSpeaker()
         val position = player?.currentPosition ?: 0
         stationEngine.nextChapter(position)?.let { start ->
             player?.seekTo(start)
@@ -575,6 +603,7 @@ class PlaybackService : MediaSessionService() {
 
     private suspend fun goBack() {
         val exo = player ?: return
+        takeSpeaker()
         stationEngine.previousChapter(exo.currentPosition)?.let { start ->
             exo.seekTo(start)
             return
